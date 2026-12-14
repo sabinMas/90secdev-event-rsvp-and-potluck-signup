@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Potluck RSVP</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b22;
+    --card-2: #20242e;
+    --line: #2a2f3a;
+    --text: #e8ebf0;
+    --muted: #9aa3b2;
+    --accent: #6ea8fe;
+    --accent-ink: #0b1220;
+    --warn-bg: #3a2415;
+    --warn-line: #a86a2e;
+    --warn-text: #ffcf99;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 16px;
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .event {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .event .meta { color: var(--muted); font-size: 14px; }
+  .event .meta div { margin-top: 2px; }
+  .headcount {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .headcount .num { font-size: 30px; font-weight: 700; color: var(--accent); }
+  .headcount .lbl { color: var(--muted); font-size: 14px; }
+
+  .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+  .slot-btn {
+    background: var(--card);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 16px 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color .15s, background .15s;
+  }
+  .slot-btn:active { background: var(--card-2); }
+  .slot-btn .emoji { font-size: 22px; display: block; margin-bottom: 6px; }
+  .slot-btn .count { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 4px; }
+
+  .group { margin-bottom: 18px; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .list li:active { background: var(--card-2); }
+  .list li .who { font-weight: 600; }
+  .list li .dish { color: var(--muted); font-size: 14px; }
+  .party {
+    flex: none;
+    font-size: 13px;
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .edit-hint { color: var(--muted); font-size: 18px; margin-left: 2px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 6px 2px 2px; }
+
+  .note {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    margin: 24px 0 8px;
+    padding: 10px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+  }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.55);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+    z-index: 10;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+    padding: 20px;
+    width: 100%;
+    max-width: 520px;
+  }
+  .sheet h3 { margin: 0 0 14px; font-size: 18px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+  input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 16px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .warn {
+    display: none;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    color: var(--warn-text);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  .warn.show { display: block; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; }
+  button.primary, button.ghost {
+    flex: 1;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--line);
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.ghost { background: transparent; color: var(--text); }
+  button.primary:active { opacity: .85; }
+  button.danger {
+    display: none;
+    width: 100%;
+    margin-top: 10px;
+    background: transparent;
+    border: 1px solid var(--warn-line);
+    color: #ff8a8a;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.danger.show { display: block; }
+  button.danger:active { background: var(--warn-bg); }
+</style>
+</head>
+<body>
+
+  <div class="event">
+    <h1>Friendsgiving Potluck</h1>
+    <div class="meta">
+      <div>📅 Saturday, Nov 22 · 5:00 PM</div>
+      <div>📍 Maple Hall, 212 Oak Street</div>
+    </div>
+    <div class="headcount">
+      <span class="num" id="headcount">0</span>
+      <span class="lbl">people bringing something</span>
+    </div>
+  </div>
+
+  <h2>Tap a slot to sign up</h2>
+  <div class="slots" id="slots"></div>
+
+  <div id="groups"></div>
+
+  <p class="note">📱 Saved on this device only — your list won't sync to other phones or browsers.</p>
+
+  <!-- Sign-up sheet -->
+  <div class="overlay" id="overlay">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <h3 id="sheetTitle">Bring a dish</h3>
+      <label for="nameInput">Your name</label>
+      <input id="nameInput" type="text" placeholder="e.g. Jordan" autocomplete="off">
+      <label for="dishInput">What you're bringing</label>
+      <input id="dishInput" type="text" placeholder="e.g. Roast turkey" autocomplete="off">
+      <label for="guestsInput">How many in your party (including you)</label>
+      <input id="guestsInput" type="number" min="1" step="1" inputmode="numeric" value="1">
+      <div class="warn" id="warn"></div>
+      <div class="actions">
+        <button class="ghost" id="cancelBtn" type="button">Cancel</button>
+        <button class="primary" id="addBtn" type="button">Add</button>
+      </div>
+      <button class="danger" id="removeBtn" type="button">Remove this sign-up</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SLOTS = [
+    { key: "Main",    emoji: "🍗" },
+    { key: "Side",    emoji: "🥗" },
+    { key: "Dessert", emoji: "🍰" },
+    { key: "Drinks",  emoji: "🥤" }
+  ];
+  var STORAGE_KEY = "potluck.signups.v1";
+
+  var state = load();
+  var activeSlot = null;
+  var editingIndex = -1;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var slotsEl = $("slots");
+  var groupsEl = $("groups");
+  var overlay = $("overlay");
+  var nameInput = $("nameInput");
+  var dishInput = $("dishInput");
+  var guestsInput = $("guestsInput");
+  var warn = $("warn");
+  var sheetTitle = $("sheetTitle");
+  var addBtn = $("addBtn");
+  var removeBtn = $("removeBtn");
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      // Ensure every entry has a sensible party size (older saves may not).
+      arr.forEach(function (s) { s.guests = cleanGuests(s.guests); });
+      return arr;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function cleanGuests(v) {
+    var n = Math.floor(Number(v));
+    if (!isFinite(n) || n < 1) return 1;
+    if (n > 50) return 50;
+    return n;
+  }
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function norm(s) { return s.trim().toLowerCase(); }
+
+  function dishExists(dish, ignoreIndex) {
+    var n = norm(dish);
+    return state.some(function (s, i) {
+      return i !== ignoreIndex && norm(s.dish) === n;
+    });
+  }
+
+  function render() {
+    // headcount — total party size across all sign-ups
+    var total = state.reduce(function (sum, s) { return sum + cleanGuests(s.guests); }, 0);
+    $("headcount").textContent = total;
+
+    // slot buttons with per-slot counts
+    slotsEl.innerHTML = "";
+    SLOTS.forEach(function (slot) {
+      var count = state.filter(function (s) { return s.slot === slot.key; }).length;
+      var btn = document.createElement("button");
+      btn.className = "slot-btn";
+      btn.type = "button";
+      btn.innerHTML =
+        '<span class="emoji">' + slot.emoji + '</span>' +
+        esc(slot.key) +
+        '<span class="count">' + count + ' signed up</span>';
+      btn.addEventListener("click", function () { openSheet(slot.key); });
+      slotsEl.appendChild(btn);
+    });
+
+    // grouped lists
+    groupsEl.innerHTML = "";
+    SLOTS.forEach(function (slot) {
+      var items = state
+        .map(function (s, i) { return { s: s, i: i }; })
+        .filter(function (o) { return o.s.slot === slot.key; });
+
+      var group = document.createElement("div");
+      group.className = "group";
+      group.innerHTML = "<h2>" + slot.emoji + " " + esc(slot.key) + "</h2>";
+
+      if (items.length === 0) {
+        var p = document.createElement("div");
+        p.className = "empty";
+        p.textContent = "No one yet — be the first!";
+        group.appendChild(p);
+      } else {
+        var ul = document.createElement("ul");
+        ul.className = "list";
+        items.forEach(function (o) {
+          var g = cleanGuests(o.s.guests);
+          var li = document.createElement("li");
+          li.setAttribute("role", "button");
+          li.setAttribute("tabindex", "0");
+          li.setAttribute("aria-label", "Edit " + o.s.name + "'s sign-up");
+          var left = document.createElement("div");
+          left.innerHTML =
+            '<div class="who">' + esc(o.s.name) + '</div>' +
+            '<div class="dish">' + esc(o.s.dish) + '</div>';
+          var party = document.createElement("span");
+          party.className = "party";
+          party.textContent = g === 1 ? "1 guest" : (g + " guests");
+          li.appendChild(left);
+          li.appendChild(party);
+          li.addEventListener("click", function () { openSheet(o.s.slot, o.i); });
+          li.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSheet(o.s.slot, o.i); }
+          });
+          ul.appendChild(li);
+        });
+        group.appendChild(ul);
+      }
+      groupsEl.appendChild(group);
+    });
+  }
+
+  function removeAt(index) {
+    var s = state[index];
+    if (s && confirm("Remove " + s.name + "'s " + s.dish + "?")) {
+      state.splice(index, 1);
+      save();
+      render();
+      return true;
+    }
+    return false;
+  }
+
+  function openSheet(slotKey, index) {
+    activeSlot = slotKey;
+    editingIndex = (typeof index === "number") ? index : -1;
+    hideWarn();
+    delete warn.dataset.confirmed;
+
+    if (editingIndex > -1) {
+      var s = state[editingIndex];
+      sheetTitle.textContent = "Edit " + slotKey + " sign-up";
+      nameInput.value = s.name;
+      dishInput.value = s.dish;
+      guestsInput.value = cleanGuests(s.guests);
+      addBtn.textContent = "Save";
+      removeBtn.classList.add("show");
+    } else {
+      sheetTitle.textContent = "Bring a " + slotKey;
+      nameInput.value = "";
+      dishInput.value = "";
+      guestsInput.value = "1";
+      addBtn.textContent = "Add";
+      removeBtn.classList.remove("show");
+    }
+
+    overlay.classList.add("open");
+    setTimeout(function () { nameInput.focus(); }, 50);
+  }
+
+  function closeSheet() {
+    overlay.classList.remove("open");
+    activeSlot = null;
+    editingIndex = -1;
+    delete warn.dataset.confirmed;
+  }
+
+  function hideWarn() { warn.classList.remove("show"); warn.textContent = ""; }
+  function showWarn(msg) { warn.textContent = msg; warn.classList.add("show"); }
+
+  function tryAdd() {
+    var name = nameInput.value.trim();
+    var dish = dishInput.value.trim();
+    var guests = cleanGuests(guestsInput.value);
+    var editing = editingIndex > -1;
+
+    if (!name) { showWarn("Please enter your name."); nameInput.focus(); return; }
+    if (!dish) { showWarn("Please enter what you're bringing."); dishInput.focus(); return; }
+
+    // Duplicate dish warning — allow, but require confirm. Ignore the entry being edited.
+    if (dishExists(dish, editing ? editingIndex : -1) && !warn.dataset.confirmed) {
+      var verb = editing ? "save anyway" : "sign up anyway";
+      showWarn("⚠️ Someone's already bringing “" + dish + "”. Tap " +
+        addBtn.textContent + " again to " + verb + ".");
+      warn.dataset.confirmed = "1";
+      return;
+    }
+
+    if (editing) {
+      var s = state[editingIndex];
+      s.name = name;
+      s.dish = dish;
+      s.guests = guests;
+    } else {
+      state.push({ slot: activeSlot, name: name, dish: dish, guests: guests, at: Date.now() });
+    }
+    save();
+    render();
+    closeSheet();
+  }
+
+  // Reset the duplicate confirmation if the dish text changes.
+  dishInput.addEventListener("input", function () {
+    delete warn.dataset.confirmed;
+    hideWarn();
+  });
+
+  addBtn.addEventListener("click", tryAdd);
+  removeBtn.addEventListener("click", function () {
+    if (editingIndex > -1 && removeAt(editingIndex)) closeSheet();
+  });
+  $("cancelBtn").addEventListener("click", closeSheet);
+  overlay.addEventListener("click", function (e) {
+    if (e.target === overlay) closeSheet();
+  });
+  dishInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") tryAdd();
+  });
+  nameInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); dishInput.focus(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
